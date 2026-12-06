@@ -9,7 +9,7 @@ All results are on synthetic data unless stated. Nothing has run on the ESP32 ye
 | P3 | More accurate speaking time (adaptive threshold, edge trimming, run/gap rules); dashboard reads `session_summary.json` | Done |
 | P4 | ESP32 firmware, host test, serial recorder, hardware-day tools, report figures | Done (not run on a board) |
 | P5 | Loudness (dB, calibration, loud-speech alert) and multi-class ML with C export | Done |
-| P6 | Backup live demo with the laptop microphone | In progress |
+| P6 | Backup live demo with the laptop microphone | Done |
 
 The phase names P1-P4 were assigned afterwards from the history of the work.
 
@@ -43,7 +43,28 @@ speed on the board is untested.
 
 Previous results (detector errors, classifier, firmware comparison) are unchanged.
 
-## P6: backup live demo (in progress)
+## P6: backup live demo (done)
 
-Laptop microphone version of the monitor for a demonstration without hardware.
-See README, "Backup demo (no hardware)".
+`analysis/live_mic_demo.py`: the detector on the laptop's air microphone, for a
+demonstration without hardware. It is not the neck sensor. See README, "Backup
+demo (no hardware)".
+
+- Live window: signal with speech shaded, pitch track, speaking %, mean dB (marked
+  uncalibrated without `calibration.json`), time and cycle dose, alert count, and
+  the sound class every 0.5 s. It flashes red and beeps on an alert.
+- Writes `outputs/session_summary.json` every 3 s; `--save` keeps WAV and summary.
+- Tested with simulated input only, not a live microphone.
+
+| Check (70 s humming session) | Result |
+|------------------------------|--------|
+| Live vs offline time dose | 50.91 s vs 50.94 s |
+| Live vs offline pitch | 202.4 Hz vs 202.3 Hz |
+| Alerts | 1 vs 1 |
+| Resampler (44.1, 48, 16 kHz) | levels within 5%; alias below 0.002 |
+| Sound class on 8 mixed clips | speech, humming, chewing, silence, movement correct |
+| Dashboard | shows the demo data, then mid-run, then final values |
+
+Found and fixed: a 1.5 kHz anti-alias filter changed the spectrum so much that the
+classifier called silence "throat clearing"; the filter now stays flat to 1.85 kHz.
+Cough, throat clearing and laughing windows are often read as silence, chewing or
+laughing, because most 0.5 s of such clips contain no event.

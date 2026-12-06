@@ -114,6 +114,53 @@ To build by hand with g++:
 - Decisions lag the input by 150 ms.
 - Input is 12-bit ADC data; the host test uses the 16-bit WAV samples.
 
+## Backup demo (no hardware)
+
+`analysis/live_mic_demo.py` runs the detector on the **laptop's air microphone**.
+It is a stand-in for a demonstration when the board or the neck sensor is not
+available. **It is not the neck sensor:** an air microphone picks up room sound,
+other voices and the loudspeaker, so its numbers say nothing about how the sensor
+behaves.
+
+    python generate_data.py                  # once; the classifier is trained from this data
+    python analysis/live_mic_demo.py
+    python analysis/live_mic_demo.py --window 30 --save
+
+The window shows the last 10 s with speech shaded, the pitch track, running
+speaking %, average pitch, time dose, cycle dose, mean level, alert count, and the
+predicted sound class every 0.5 s. When voiced time exceeds 60% of the window
+(`--window`, default 30 s) the window flashes red and the PC beeps. Close the
+window to stop.
+
+- **Detector:** `analyze.py`'s, run every 0.5 s on the last 10 s. A frame is added
+  to the totals once it is 240 ms old, so the totals lag by that much and, apart
+  from that, closely follow the offline result (below).
+- **Microphone to 4 kHz:** a sharp low-pass (flat to 1.85 kHz) and interpolation.
+  The classifier looks at the whole 0-2 kHz spectrum, and a gentler filter made
+  silence look like throat clearing.
+- **Dashboard:** the totals are written to `outputs/session_summary.json` every 3 s,
+  labelled "Laptop microphone", so the dashboard (see Dashboard) updates live.
+- **`--save`:** saves the 4 kHz session and its summary in `recordings/`.
+- **Level:** shown as NOT CALIBRATED unless `calibration.json` exists. That file
+  was made for the neck sensor. For the microphone use `--cal-offset`.
+- **Sound class:** the same forest as the firmware (20 trees, depth 10), trained
+  once on the synthetic windows (about 40 s) and cached in
+  `outputs/ml_demo_model.joblib`; `--retrain` rebuilds it. It never saw a
+  microphone, so treat the class as a guide; it is wrong for sounds unlike the
+  synthetic ones, and depends on the microphone gain.
+- **Options:** `--device` (see `--list-devices`), `--no-ml`, `--no-beep`.
+
+Tested with simulated input (`--simulate "data/synthetic/humming_*_snr20.wav"
+--speed 4`, which plays clips as a 48 kHz microphone) and not with a live
+microphone. On the 70 s humming session:
+
+| | Live demo | `analyze.py` |
+|---|---|---|
+| Time dose | 50.91 s | 50.94 s |
+| Average pitch | 202.4 Hz | 202.3 Hz |
+| Cycle dose | 10302 | 10306 |
+| Alerts | 1 | 1 |
+
 ## Hardware day
 
 Run `pip install -r requirements.txt` first. Close the Arduino Serial Monitor.
