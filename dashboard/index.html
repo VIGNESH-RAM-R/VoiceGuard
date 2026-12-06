@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>VoiceGuard Dashboard</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
+  <style>
+    body { font-family: system-ui, sans-serif; background: #f4f6f8; color: #1f2933; margin: 0; padding: 24px; }
+    main { max-width: 800px; margin: auto; }
+    .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; }
+    .card { background: white; border-radius: 10px; padding: 20px; box-shadow: 0 1px 4px #0002; }
+    .label { font-size: 14px; color: #616e7c; }
+    .value { font-size: 36px; font-weight: 600; }
+    .chart { margin-top: 16px; }
+    .note { font-size: 13px; color: #616e7c; }
+  </style>
+</head>
+<body>
+<main>
+  <h1>VoiceGuard</h1>
+  <p class="note" id="source">Loading...</p>
+
+  <div class="cards">
+    <div class="card"><div class="label">Speaking time</div><div class="value" id="speaking"></div></div>
+    <div class="card"><div class="label">Average pitch</div><div class="value" id="pitch"></div></div>
+    <div class="card"><div class="label">Alerts</div><div class="value" id="alerts"></div></div>
+    <div class="card"><div class="label">Time dose (voiced)</div><div class="value" id="timeDose"></div></div>
+    <div class="card"><div class="label">Cycle dose (vocal fold cycles)</div><div class="value" id="cycleDose"></div></div>
+    <div class="card"><div class="label" id="meanDbLabel">Mean level (estimated)</div><div class="value" id="meanDb"></div></div>
+    <div class="card"><div class="label">Loud speech (above 70 dB)</div><div class="value" id="loudPct"></div></div>
+    <div class="card"><div class="label">Loud-speech alerts</div><div class="value" id="loudAlerts"></div></div>
+  </div>
+
+  <div class="card chart">
+    <h2>Speaking time, last 7 days (demo data)</h2>
+    <canvas id="week" aria-label="Bar chart of daily speaking time percentage"></canvas>
+  </div>
+</main>
+
+<script>
+  // Demo data for the 7-day chart (no history is recorded yet)
+  const days = [
+    { day: "Mon", speaking: 18, pitch: 182, alerts: 1 },
+    { day: "Tue", speaking: 24, pitch: 190, alerts: 3 },
+    { day: "Wed", speaking: 21, pitch: 185, alerts: 2 },
+    { day: "Thu", speaking: 30, pitch: 201, alerts: 5 },
+    { day: "Fri", speaking: 27, pitch: 196, alerts: 4 },
+    { day: "Sat", speaking: 12, pitch: 176, alerts: 0 },
+    { day: "Sun", speaking: 15, pitch: 179, alerts: 1 },
+  ];
+
+  // Shown in the cards when there is no session file
+  const demo = { speaking_pct: 15, average_pitch_hz: 179, alert_count: 1,
+                 time_dose_s: 4320, cycle_dose: 773000 };
+
+  // Loudness fields are optional so that older session files still load
+  const demoLoudness = { mean_db: 66, loud_pct: 12, loud_alert_count: 0, calibrated: true };
+
+  function show(data, source) {
+    const set = (id, text) => document.getElementById(id).textContent = text;
+    const t = data.time_dose_s;
+    set("speaking", data.speaking_pct + "%");
+    set("pitch", data.average_pitch_hz === null ? "n/a" : Math.round(data.average_pitch_hz) + " Hz");
+    set("alerts", data.alert_count);
+    set("timeDose", t < 120 ? t.toFixed(1) + " s" : Math.round(t / 60) + " min");
+    set("cycleDose", Math.round(data.cycle_dose).toLocaleString("en-US"));
+    set("meanDb", data.mean_db == null ? "n/a" : data.mean_db.toFixed(1) + " dB");
+    set("meanDbLabel", data.calibrated === false ? "Mean level (NOT calibrated)" : "Mean level (estimated)");
+    set("loudPct", data.loud_pct == null ? "n/a" : data.loud_pct + "%");
+    set("loudAlerts", data.loud_alert_count == null ? "off" : data.loud_alert_count);
+    set("source", source);
+  }
+
+  // Written by analyze.py or record_serial.py; only readable over HTTP.
+  // Re-read every few seconds so live data appears without reloading.
+  let loaded = false;
+  async function loadSession() {
+    try {
+      const response = await fetch("../outputs/session_summary.json", { cache: "no-store" });
+      if (!response.ok) throw new Error(response.status);
+      const data = await response.json();
+      const keys = Object.keys(demo);
+      if (!keys.every(k => k in data)) throw new Error("incomplete file");
+      loaded = true;
+      show(data, `Cards: session updated ${data.generated.replace("T", " ")} ` +
+                 `(${data.files.length === 1 ? data.files[0] : data.files.length + " files"}, ${data.duration_s} s).`);
+    } catch (error) {
+      if (!loaded) show({ ...demo, ...demoLoudness }, "DEMO DATA: session_summary.json could not be loaded (see README).");
+    }
+  }
+  loadSession();
+  setInterval(loadSession, 3000);
+
+  // The chart needs Chart.js from the internet; the cards work without it
+  new Chart(document.getElementById("week"), {
+    type: "bar",
+    data: {
+      labels: days.map(d => d.day),
+      datasets: [{ label: "Speaking time (%)", data: days.map(d => d.speaking), backgroundColor: "#2a78d6" }],
+    },
+    options: {
+      scales: { y: { beginAtZero: true, title: { display: true, text: "% of wear time" } } },
+      plugins: { legend: { display: false } },
+    },
+  });
+</script>
+</body>
+</html>

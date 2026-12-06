@@ -1,0 +1,10 @@
+numpy
+scipy
+matplotlib
+soundfile
+scikit-learn
+pyserial
+sounddevice
+praat-parselmouth
+emlearn
+setuptools

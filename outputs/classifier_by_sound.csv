@@ -1,0 +1,11 @@
+sound,snr20,snr10,snr5,all
+speech,1.0,1.0,1.0,1.0
+speech_motion,1.0,1.0,1.0,1.0
+humming,1.0,1.0,1.0,1.0
+laughing,1.0,1.0,1.0,1.0
+cough,1.0,1.0,1.0,1.0
+swallow,1.0,1.0,1.0,1.0
+chewing,1.0,1.0,1.0,1.0
+head_movement,0.667,1.0,1.0,0.875
+silence,1.0,1.0,1.0,1.0
+throat_clearing,1.0,1.0,1.0,1.0

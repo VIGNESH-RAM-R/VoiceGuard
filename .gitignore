@@ -1,0 +1,15 @@
+# Environment and caches
+.venv/
+__pycache__/
+
+# Data and recordings (voice recordings are personal data)
+data/
+recordings/
+
+# Build products, per-device settings and files that change on every run
+*.exe
+*.pdb
+calibration.json
+firmware/voiceguard/calibration.h
+outputs/session_summary.json
+outputs/*.joblib

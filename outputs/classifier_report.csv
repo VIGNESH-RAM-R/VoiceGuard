@@ -1,0 +1,9 @@
+snr_db,class,clips,accuracy,precision,recall,f1
+all,not_speech,46,0.988,1.0,0.978,0.989
+all,speech,34,0.988,0.971,1.0,0.986
+20,not_speech,18,0.967,1.0,0.944,0.971
+20,speech,12,0.967,0.923,1.0,0.96
+10,not_speech,15,1.0,1.0,1.0,1.0
+10,speech,11,1.0,1.0,1.0,1.0
+5,not_speech,13,1.0,1.0,1.0,1.0
+5,speech,11,1.0,1.0,1.0,1.0

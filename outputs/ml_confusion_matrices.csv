@@ -1,0 +1,37 @@
+model,true,speech,humming,laughing,cough,throat_clearing,swallow,chewing,movement,silence
+Logistic regression,speech,736,23,39,0,0,1,0,1,0
+Logistic regression,humming,7,360,10,0,0,0,0,0,1
+Logistic regression,laughing,5,3,198,0,0,0,0,0,0
+Logistic regression,cough,0,0,0,61,0,0,0,0,17
+Logistic regression,throat_clearing,0,0,0,0,81,0,0,0,0
+Logistic regression,swallow,0,0,0,1,0,31,10,15,1
+Logistic regression,chewing,0,0,0,4,0,61,224,65,3
+Logistic regression,movement,0,0,0,0,0,85,92,223,0
+Logistic regression,silence,0,0,0,308,0,0,0,0,1165
+Random forest,speech,784,5,11,0,0,0,0,0,0
+Random forest,humming,5,361,11,0,0,0,0,0,1
+Random forest,laughing,7,3,196,0,0,0,0,0,0
+Random forest,cough,0,0,0,63,0,0,0,0,15
+Random forest,throat_clearing,0,0,0,0,81,0,0,0,0
+Random forest,swallow,0,0,0,0,0,14,19,25,0
+Random forest,chewing,0,0,0,2,0,5,279,71,0
+Random forest,movement,0,0,0,0,0,19,95,286,0
+Random forest,silence,0,0,0,4,0,0,0,0,1469
+SVM (RBF),speech,781,4,15,0,0,0,0,0,0
+SVM (RBF),humming,0,373,4,0,0,0,0,0,1
+SVM (RBF),laughing,2,0,204,0,0,0,0,0,0
+SVM (RBF),cough,0,0,0,63,0,0,0,0,15
+SVM (RBF),throat_clearing,0,0,0,0,81,0,0,0,0
+SVM (RBF),swallow,0,0,0,0,0,31,15,12,0
+SVM (RBF),chewing,0,0,0,1,0,55,266,34,1
+SVM (RBF),movement,0,0,0,0,0,77,104,219,0
+SVM (RBF),silence,0,0,0,275,0,0,0,0,1198
+"Small forest (20 trees, depth 10)",speech,768,11,21,0,0,0,0,0,0
+"Small forest (20 trees, depth 10)",humming,6,355,16,0,0,0,0,0,1
+"Small forest (20 trees, depth 10)",laughing,6,2,198,0,0,0,0,0,0
+"Small forest (20 trees, depth 10)",cough,0,0,0,65,0,0,0,0,13
+"Small forest (20 trees, depth 10)",throat_clearing,0,0,0,0,81,0,0,0,0
+"Small forest (20 trees, depth 10)",swallow,0,0,0,0,0,25,15,18,0
+"Small forest (20 trees, depth 10)",chewing,0,0,0,2,0,22,263,70,0
+"Small forest (20 trees, depth 10)",movement,0,0,0,0,0,29,84,287,0
+"Small forest (20 trees, depth 10)",silence,0,0,0,17,0,0,0,0,1456
