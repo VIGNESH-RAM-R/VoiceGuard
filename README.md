@@ -27,10 +27,33 @@ the project folder on your own computer:
 
     python -m http.server 8000 --bind 127.0.0.1
 
-Then open http://127.0.0.1:8000/dashboard/ and reload after each analysis. If the
-file cannot be loaded (including when you double-click `index.html`), the cards
-show demo data and say so. The 7-day chart is always demo data and needs internet
-access to load Chart.js.
+Then open http://localhost:8000/dashboard/. The page re-reads the file every 3 s,
+so no reload is needed. If the file cannot be loaded (including when you
+double-click `index.html`), the cards show demo data and say so. The 7-day chart
+is always demo data and needs internet access the first time, to load Chart.js.
+
+## Install as app
+
+1. Run `start_voiceguard.bat` (double-click it in the project folder).
+2. In Edge, open the menu (…) → **Apps** → **Install this site as an app**.
+3. Right-click the app icon on the taskbar → **Pin to taskbar**.
+
+The app opens in its own window with the VoiceGuard icon.
+
+`start_voiceguard.bat` needs the `.venv` from Setup. It starts the web server in a
+minimised window and opens the dashboard in Edge. It asks which option to run
+(option 1 is chosen after 15 s):
+
+1. Dashboard only.
+2. Dashboard and the live mic demo
+   (`python analysis/live_mic_demo.py --threshold 40`).
+
+You can also pass the number, for example `start_voiceguard.bat 2`.
+
+**Live numbers need the server.** The pinned app does not start it, so run
+`start_voiceguard.bat` first; close the server window to stop it. Without the
+server the app still opens, but shows demo data. The server only accepts
+connections from this computer.
 
 ## Speech detection
 

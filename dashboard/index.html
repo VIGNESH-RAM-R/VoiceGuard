@@ -4,7 +4,11 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>VoiceGuard Dashboard</title>
-  <script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
+  <meta name="theme-color" content="#f4f6f8">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="favicon.ico" sizes="32x32">
+  <link rel="icon" href="icon-192.png" type="image/png" sizes="192x192">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4" crossorigin="anonymous"></script>
   <style>
     body { font-family: system-ui, sans-serif; background: #f4f6f8; color: #1f2933; margin: 0; padding: 24px; }
     main { max-width: 800px; margin: auto; }
@@ -86,11 +90,14 @@
       show(data, `Cards: session updated ${data.generated.replace("T", " ")} ` +
                  `(${data.files.length === 1 ? data.files[0] : data.files.length + " files"}, ${data.duration_s} s).`);
     } catch (error) {
-      if (!loaded) show({ ...demo, ...demoLoudness }, "DEMO DATA: session_summary.json could not be loaded (see README).");
+      if (!loaded) show({ ...demo, ...demoLoudness }, "DEMO DATA: no live session. Run start_voiceguard.bat and an analysis or the live demo.");
     }
   }
   loadSession();
   setInterval(loadSession, 3000);
+
+  // Installable app: the service worker keeps a copy of the page for offline use
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(console.warn);
 
   // The chart needs Chart.js from the internet; the cards work without it
   new Chart(document.getElementById("week"), {
