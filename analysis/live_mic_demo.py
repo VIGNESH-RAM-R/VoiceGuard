@@ -4,12 +4,15 @@ This uses an AIR microphone, not the neck-worn sensor. It shows how the software
 behaves; its numbers say nothing about the sensor.
 
     python analysis/live_mic_demo.py
-    python analysis/live_mic_demo.py --window 30 --save
+    python analysis/live_mic_demo.py --window 15 --threshold 50 --save
     python analysis/live_mic_demo.py --test-beep            # check the alert sound
     python analysis/live_mic_demo.py --simulate "data/synthetic/humming_*_snr20.wav" --speed 4
 
 The detector is analyze.py's: every 0.5 s it is run on the last 10 s of audio, and
 a frame is added to the running totals once it is 240 ms behind the newest audio.
+
+The alert rule (voiced > 50% of 15 s) is a demonstration setting only. The pitch is
+cleaned of octave jumps (here, not in analyze.py) before it is shown and totalled.
 """
 import argparse
 import glob
@@ -39,6 +42,9 @@ CONTEXT_FRAMES = 333                    # analysed context, about 10 s
 LAG_FRAMES = 8                          # frames not yet counted into the totals
 STEP_SEC = 0.5                          # analysis interval (also the ML window)
 SUMMARY_SEC = 3.0
+DEMO_WINDOW_SEC = 15.0                  # alert window of the demo (not of the device)
+DEMO_THRESHOLD_PCT = 50.0               # voiced share that raises the alert
+OCTAVE_REACH = 6                        # neighbours each side: 180 ms (within 200 ms)
 ORANGE, BLUE, GREY = "#eb6834", "#2a78d6", "#6b6a65"
 MODEL_PATH = ROOT / "outputs" / "ml_demo_model.joblib"
 # Seconds of microphone input ignored after each alert sound, per method
@@ -149,11 +155,42 @@ class SimSource:
 
 # ---- Detector and statistics -------------------------------------------------
 
+def clean_pitch(speech, pitch):
+    """Remove octave jumps and smooth the pitch of voiced frames.
+
+    1. A value about 2x (or 0.5x) the median of its voiced neighbours within
+       200 ms is halved (or doubled).
+    2. A 5-point median filter within each voiced run (shorter at the ends).
+    Returns (cleaned pitch, NaN where unvoiced; mask of octave-corrected frames).
+    """
+    fixed = np.array(pitch, float)
+    corrected = np.zeros(len(speech), bool)
+    for k in np.flatnonzero(speech):
+        a, b = max(k - OCTAVE_REACH, 0), k + OCTAVE_REACH + 1
+        near = np.concatenate([pitch[a:k][speech[a:k]], pitch[k + 1:b][speech[k + 1:b]]])
+        if len(near) < 2:                   # too little to say which value is wrong
+            continue
+        ratio = pitch[k] / np.median(near)
+        if 1.7 <= ratio <= 2.3:
+            fixed[k], corrected[k] = pitch[k] / 2, True
+        elif 0.43 <= ratio <= 0.59:
+            fixed[k], corrected[k] = pitch[k] * 2, True
+
+    clean = np.full(len(speech), np.nan)
+    for start, end in analyze.runs(speech):
+        for k in range(start, end):
+            clean[k] = np.median(fixed[max(start, k - 2):min(end, k + 3)])
+    return clean, corrected
+
+
 class Monitor:
     """Runs analyze.py's detector on a sliding context and keeps running totals."""
 
-    def __init__(self, cal_offset):
+    def __init__(self, cal_offset, fraction=DEMO_THRESHOLD_PCT / 100):
         self.cal = cal_offset
+        self.fraction = fraction            # voiced share that raises an alert
+        self.clean = np.zeros(0)            # cleaned pitch of the counted frames
+        self.corrected = np.zeros(0, bool)  # frames that had an octave jump
         self.recent = np.zeros(0)           # latest 4 kHz samples
         self.base = 0                       # absolute index of recent[0]
         self.total = 0                      # samples received
@@ -210,16 +247,25 @@ class Monitor:
             self.speech = np.concatenate([self.speech, speech[a:b]])
             self.pitch = np.concatenate([self.pitch, pitch[a:b]])
             self.db = np.concatenate([self.db, levels[a:b]])
+            self._clean_new_frames()
         return x, speech, pitch
+
+    def _clean_new_frames(self):
+        """Extend the cleaned pitch. The last 16 old values may still change."""
+        redo = max(0, len(self.clean) - 16)
+        context = max(0, redo - 16)
+        clean, corrected = clean_pitch(self.speech[context:], self.pitch[context:])
+        self.clean = np.concatenate([self.clean[:redo], clean[redo - context:]])
+        self.corrected = np.concatenate([self.corrected[:redo], corrected[redo - context:]])
 
     def stats(self):
         n, voiced = len(self.speech), self.speech.sum()
         out = {"duration_s": round(n * analyze.FRAME_SEC, 2)}
         out["speaking_pct"] = round(100 * voiced / n, 1) if n else 0.0
-        out["average_pitch_hz"] = round(float(np.nanmean(self.pitch[self.speech])), 1) if voiced else None
+        out["average_pitch_hz"] = round(float(np.nanmean(self.clean[self.speech])), 1) if voiced else None
         out["time_dose_s"] = round(float(voiced * analyze.FRAME_SEC), 2)
-        out["cycle_dose"] = round(float(np.nansum(self.pitch[self.speech]) * analyze.FRAME_SEC))
-        out["alert_count"] = analyze.count_alerts(self.speech) if n else 0
+        out["cycle_dose"] = round(float(np.nansum(self.clean[self.speech]) * analyze.FRAME_SEC))
+        out["alert_count"] = analyze.count_alerts(self.speech, self.fraction) if n else 0
         levels = self.db[self.speech]
         out["mean_db"] = round(float(levels.mean()), 1) if voiced else None
         out["loud_pct"] = round(float(100 * np.mean(levels > analyze.LOUD_DB)), 1) if voiced else 0.0
@@ -303,6 +349,8 @@ class Demo:
         self.flash_until = 0.0
         self.ml_text = "starting..."
         self.patches = []
+        self.corrections_reported = 0
+        self.rule = f"voiced > {monitor.fraction:.0%} of {analyze.ALERT_WINDOW_SEC:g} s"
         self.summary_path = args.summary_out
         self.build_window()
 
@@ -317,7 +365,7 @@ class Demo:
         self.ax_ml.axis("off")
         self.sig_line, = self.ax_sig.plot([], [], lw=0.5, color=BLUE)
         self.ax_sig.set(xlim=(-10, 0), ylabel="Amplitude", title="Signal (shaded = speech), last 10 s")
-        self.pitch_line, = self.ax_pitch.plot([], [], ".", color=ORANGE)
+        self.pitch_line, = self.ax_pitch.plot([], [], "-", lw=2, color=ORANGE)   # NaN = break
         self.ax_pitch.set(ylim=(50, 500), ylabel="Hz", xlabel="Seconds ago",
                           title="Pitch (shown only while speaking)")
         self.text = self.ax_txt.text(0, 1, "", va="top", family="monospace", fontsize=12,
@@ -351,7 +399,8 @@ class Demo:
         for a, b in analyze.runs(speech):
             self.patches.append(self.ax_sig.axvspan(t[0] + a * FRAME / FS, t[0] + b * FRAME / FS,
                                                     color=ORANGE, alpha=0.25, lw=0))
-        self.pitch_line.set_data(t[0] + (np.arange(len(pitch)) + 0.5) * FRAME / FS, pitch)
+        self.pitch_line.set_data(t[0] + (np.arange(len(pitch)) + 0.5) * FRAME / FS,
+                                 clean_pitch(speech, pitch)[0])
 
         db = "n/a" if stats["mean_db"] is None else f"{stats['mean_db']:.1f} dB"
         pitch_text = "n/a" if stats["average_pitch_hz"] is None else f"{stats['average_pitch_hz']:.0f} Hz"
@@ -364,7 +413,8 @@ class Demo:
             f"Mean level     {db}\n"
             f"  {'calibrated' if self.calibrated else 'NOT CALIBRATED'}\n"
             f"Alerts         {stats['alert_count']:>7}\n"
-            f"  (voiced > {analyze.ALERT_FRACTION:.0%} of {analyze.ALERT_WINDOW_SEC:.0f} s)\n"
+            f"Alert rule (demo):\n"
+            f"  {self.rule}\n"
             f"Elapsed        {seconds // 60:02d}:{seconds % 60:02d}")
         self.ml.set_text(f"Sound now: {self.ml_text}")
 
@@ -383,8 +433,7 @@ class Demo:
                 if stats["alert_count"] > self.alerts_seen:
                     self.alerts_seen = stats["alert_count"]
                     self.flash_until = now + 2.0
-                    print(f"ALERT at {stats['duration_s']:.0f} s: voiced time above "
-                          f"{analyze.ALERT_FRACTION:.0%} of {analyze.ALERT_WINDOW_SEC:.0f} s")
+                    print(f"ALERT at {stats['duration_s']:.1f} s: {self.rule}")
                     if not self.args.no_beep:
                         if not self.source.simulated:        # a real mic hears it
                             self.monitor.mute(MUTE_SEC[self.args.beep_method])
@@ -395,7 +444,15 @@ class Demo:
         if now - self.last_write >= SUMMARY_SEC and len(self.monitor.speech):
             self.last_write = now
             self.write()
+            self.report_corrections()
         self.fig.canvas.draw_idle()
+
+    def report_corrections(self, final=False):
+        count = int(self.monitor.corrected.sum())
+        if final or count > self.corrections_reported:
+            self.corrections_reported = count
+            print(f"Pitch: {count} of {int(self.monitor.speech.sum())} voiced frames "
+                  f"octave-corrected{'' if final else ' so far'}")
 
     def write(self):
         data = {**self.monitor.stats(), "calibrated": self.calibrated}
@@ -411,6 +468,7 @@ class Demo:
                   f"time dose {stats['time_dose_s']} s, cycle dose {stats['cycle_dose']}, "
                   f"alerts {stats['alert_count']}, mean level {stats['mean_db']} dB"
                   f"{'' if self.calibrated else ' (not calibrated)'}")
+            self.report_corrections(final=True)
         if self.args.save and self.monitor.pcm:
             folder = ROOT / "recordings"
             folder.mkdir(exist_ok=True)
@@ -447,7 +505,10 @@ class Demo:
 
 def main():
     parser = argparse.ArgumentParser(description="VoiceGuard live microphone demo")
-    parser.add_argument("--window", type=float, default=30.0, help="alert window in seconds")
+    parser.add_argument("--window", type=float, default=DEMO_WINDOW_SEC,
+                        help="alert window in seconds (default 15, demo setting)")
+    parser.add_argument("--threshold", type=float, default=DEMO_THRESHOLD_PCT,
+                        help="alert when voiced %% of the window exceeds this (default 50)")
     parser.add_argument("--device", help="input device number or name")
     parser.add_argument("--save", action="store_true", help="save the session to recordings/")
     parser.add_argument("--no-ml", action="store_true", help="skip the sound classifier")
@@ -482,6 +543,8 @@ def main():
         return
     if args.window <= 0:
         raise SystemExit("--window must be positive.")
+    if not 0 < args.threshold < 100:
+        raise SystemExit("--threshold must be between 0 and 100.")
     analyze.ALERT_WINDOW_SEC = args.window
 
     offset, calibrated = analyze.load_calibration()
@@ -497,7 +560,7 @@ def main():
     if not source.simulated:
         print(f"Listening on: {source.name} ({source.fs} Hz). Close the window to stop.")
 
-    demo = Demo(source, Monitor(offset), model, args, calibrated)
+    demo = Demo(source, Monitor(offset, args.threshold / 100), model, args, calibrated)
     try:
         demo.run()
     except KeyboardInterrupt:

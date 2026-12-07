@@ -124,14 +124,31 @@ behaves.
 
     python generate_data.py                  # once; the classifier is trained from this data
     python analysis/live_mic_demo.py
-    python analysis/live_mic_demo.py --window 30 --save
+    python analysis/live_mic_demo.py --window 15 --threshold 50 --save
 
 The window shows the last 10 s with speech shaded, the pitch track, running
 speaking %, average pitch, time dose, cycle dose, mean level, alert count, and the
-predicted sound class every 0.5 s. When voiced time exceeds 60% of the window
-(`--window`, default 30 s) the window flashes red and an alert sounds. Close the
-window to stop. The pitch panel shows points only while speech is detected, so gaps
-are expected.
+predicted sound class every 0.5 s. When voiced time exceeds 50% of the last 15 s
+(`--threshold`, `--window`) the window flashes red and an alert sounds. Close the
+window to stop. The pitch panel draws a line only while speech is detected, so
+breaks at pauses are expected.
+
+**15 s / 50% is a demonstration setting only**, chosen so that an alert can be shown
+in class. It is not a vocal-health limit. The device rule is unchanged: 60% of a
+window set by `ALERT_WINDOW_SEC` in `dsp.h`, which is 1800 (30 minutes) for real use.
+**The firmware as shipped is still at the 30 s test value**, so set 1800 before real
+use. `analyze.py` also keeps 60% of 30 s.
+
+**Ordinary speech is close to the 50% line.** The synthetic normal speech is 45-52%
+voiced: at 20 dB SNR it alerted by 14.5 s in every test, at 10 dB in 2 of 4 sessions
+within 15 s (latest 19 s), and at 5 dB never. Pauses count against it, so read
+continuously, and if no alert comes use `--threshold 40`.
+
+**Pitch cleaning (demo only):** a value about twice or half the median of its
+neighbours within 200 ms is halved or doubled, then a 5-point median is applied
+within each voiced run. The plot, average pitch and cycle dose use the cleaned
+values, and the console reports how many frames were octave-corrected. If a wrong
+octave lasts longer than about 200 ms it is not recognised as a jump.
 
 **Check the sound before a demonstration:**
 
@@ -161,16 +178,18 @@ Because the microphone also hears the alert, the demo does not count the next
   synthetic ones, and depends on the microphone gain.
 - **Options:** `--device` (see `--list-devices`), `--no-ml`, `--no-beep`.
 
-Tested with simulated input (`--simulate "data/synthetic/humming_*_snr20.wav"
---speed 4`, which plays clips as a 48 kHz microphone) and not with a live
-microphone. On the 70 s humming session:
+Tested with simulated input (`--simulate`, which plays clips as a 48 kHz
+microphone), not with a live microphone. On the 70 s humming session:
 
 | | Live demo | `analyze.py` |
 |---|---|---|
 | Time dose | 50.91 s | 50.94 s |
-| Average pitch | 202.4 Hz | 202.3 Hz |
-| Cycle dose | 10302 | 10306 |
-| Alerts | 1 | 1 |
+| Average pitch | 202.3 Hz | 202.3 Hz |
+| Cycle dose | 10301 | 10306 |
+
+Silence and chewing (40 clips each, 200 s) raised no alert. No pitch above 400 Hz
+appeared on any synthetic speech or humming clip, with or without cleaning, so the
+octave fix was checked with deliberately injected errors (7 of 7 corrected).
 
 ## Hardware day
 
