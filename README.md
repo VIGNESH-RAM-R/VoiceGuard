@@ -129,8 +129,19 @@ behaves.
 The window shows the last 10 s with speech shaded, the pitch track, running
 speaking %, average pitch, time dose, cycle dose, mean level, alert count, and the
 predicted sound class every 0.5 s. When voiced time exceeds 60% of the window
-(`--window`, default 30 s) the window flashes red and the PC beeps. Close the
-window to stop.
+(`--window`, default 30 s) the window flashes red and an alert sounds. Close the
+window to stop. The pitch panel shows points only while speech is detected, so gaps
+are expected.
+
+**Check the sound before a demonstration:**
+
+    python analysis/live_mic_demo.py --test-beep
+
+The default is a 1 kHz tone on the default output device. If you hear nothing, check
+the output device and volume mixer, or try `--beep-method system` (Windows
+"Exclamation" sound) or `--beep-method beep`; use the same option for the demo.
+Because the microphone also hears the alert, the demo does not count the next
+1-2 s as speech (anything you say then is not counted either).
 
 - **Detector:** `analyze.py`'s, run every 0.5 s on the last 10 s. A frame is added
   to the totals once it is 240 ms old, so the totals lag by that much and, apart

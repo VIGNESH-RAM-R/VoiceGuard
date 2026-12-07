@@ -5,6 +5,7 @@ behaves; its numbers say nothing about the sensor.
 
     python analysis/live_mic_demo.py
     python analysis/live_mic_demo.py --window 30 --save
+    python analysis/live_mic_demo.py --test-beep            # check the alert sound
     python analysis/live_mic_demo.py --simulate "data/synthetic/humming_*_snr20.wav" --speed 4
 
 The detector is analyze.py's: every 0.5 s it is run on the last 10 s of audio, and
@@ -40,6 +41,8 @@ STEP_SEC = 0.5                          # analysis interval (also the ML window)
 SUMMARY_SEC = 3.0
 ORANGE, BLUE, GREY = "#eb6834", "#2a78d6", "#6b6a65"
 MODEL_PATH = ROOT / "outputs" / "ml_demo_model.joblib"
+# Seconds of microphone input ignored after each alert sound, per method
+MUTE_SEC = {"tone": 1.2, "system": 2.0, "beep": 1.0}
 
 
 # ---- Audio sources -----------------------------------------------------------
@@ -158,6 +161,16 @@ class Monitor:
         self.speech = np.zeros(0, bool)     # counted frames
         self.pitch = np.zeros(0)
         self.db = np.zeros(0)
+        self.muted = []                     # frame ranges that hold our own alert sound
+
+    def mute(self, seconds):
+        """Do not count the next `seconds` of audio as speech."""
+        first = self.total // FRAME
+        self.muted.append((first, first + int(np.ceil(seconds * FS / FRAME))))
+
+    def is_muted(self):
+        """True while the latest 0.5 s still overlaps a muted range."""
+        return any((self.total - 2000) // FRAME < end for _, end in self.muted)
 
     def add(self, samples):
         if not len(samples):
@@ -179,6 +192,10 @@ class Monitor:
         x = self.recent[start * FRAME - self.base:frames * FRAME - self.base]
         y, speech, pitch = analyze.analyze(x, FS)
         levels = analyze.frame_levels(y, FS, self.cal)
+        for first, end in self.muted:       # the microphone also hears the alert
+            a, b = max(first - start, 0), max(end - start, 0)
+            speech[a:b] = False
+            pitch[a:b] = np.nan
 
         upto = frames if final else frames - LAG_FRAMES
         counted = len(self.speech)
@@ -225,14 +242,52 @@ def load_model(retrain):
     return model
 
 
-def beep():
-    def run():
+# ---- Alert sound -------------------------------------------------------------
+
+def play_tone():
+    """A 1 kHz tone on the default output device (like any other program audio)."""
+    import sounddevice as sd
+    fs = int(sd.query_devices(kind="output")["default_samplerate"])
+    t = np.arange(int(0.6 * fs)) / fs
+    fade = np.minimum(1, np.minimum(t, t[::-1]) / 0.01)        # no clicks
+    tone = 0.8 * np.sin(2 * np.pi * 1000 * t) * fade
+    tone = np.concatenate([np.zeros(int(0.15 * fs)), tone, np.zeros(int(0.1 * fs))])
+    sd.play(np.column_stack([tone, tone]).astype(np.float32), fs, blocking=True)
+
+
+def play_system():
+    """The Windows "Exclamation" sound."""
+    import winsound
+    winsound.PlaySound("SystemExclamation", winsound.SND_ALIAS)
+
+
+def play_beep():
+    import winsound
+    winsound.Beep(1000, 500)
+
+
+PLAYERS = {"tone": play_tone, "system": play_system, "beep": play_beep}
+
+
+def play_alert(method="tone"):
+    """Play the alert once. If `method` raises an error, try the others.
+
+    Returns the method used, or None. A method that runs without error can still
+    be inaudible (muted device or "System Sounds"), which cannot be detected.
+    """
+    for name in [method] + [m for m in PLAYERS if m != method]:
         try:
-            import winsound
-            winsound.Beep(1000, 500)
-        except ImportError:
-            print("\a", end="", flush=True)
-    threading.Thread(target=run, daemon=True).start()
+            PLAYERS[name]()
+            return name
+        except Exception as error:
+            print(f"Alert sound '{name}' failed: {error}")
+    print("\a", end="", flush=True)
+    return None
+
+
+def beep(method="tone"):
+    """Play the alert in its own thread, so the window and microphone keep running."""
+    threading.Thread(target=play_alert, args=(method,), daemon=True).start()
 
 
 # ---- Window and main loop ----------------------------------------------------
@@ -263,7 +318,8 @@ class Demo:
         self.sig_line, = self.ax_sig.plot([], [], lw=0.5, color=BLUE)
         self.ax_sig.set(xlim=(-10, 0), ylabel="Amplitude", title="Signal (shaded = speech), last 10 s")
         self.pitch_line, = self.ax_pitch.plot([], [], ".", color=ORANGE)
-        self.ax_pitch.set(ylim=(50, 500), ylabel="Pitch (Hz)", xlabel="Seconds ago")
+        self.ax_pitch.set(ylim=(50, 500), ylabel="Hz", xlabel="Seconds ago",
+                          title="Pitch (shown only while speaking)")
         self.text = self.ax_txt.text(0, 1, "", va="top", family="monospace", fontsize=12,
                                      transform=self.ax_txt.transAxes)
         self.ml = self.ax_ml.text(0.5, 0.5, "", ha="center", va="center", fontsize=24)
@@ -322,14 +378,17 @@ class Demo:
             view = self.monitor.analyse()
             if view is not None:
                 stats = self.monitor.stats()
-                self.ml_text = self.predict()
+                if not self.monitor.is_muted():
+                    self.ml_text = self.predict()
                 if stats["alert_count"] > self.alerts_seen:
                     self.alerts_seen = stats["alert_count"]
                     self.flash_until = now + 2.0
                     print(f"ALERT at {stats['duration_s']:.0f} s: voiced time above "
                           f"{analyze.ALERT_FRACTION:.0%} of {analyze.ALERT_WINDOW_SEC:.0f} s")
                     if not self.args.no_beep:
-                        beep()
+                        if not self.source.simulated:        # a real mic hears it
+                            self.monitor.mute(MUTE_SEC[self.args.beep_method])
+                        beep(self.args.beep_method)
                 self.draw(view, stats)
         flashing = now < self.flash_until
         self.fig.set_facecolor("#f2a2a2" if flashing else "white")
@@ -400,9 +459,23 @@ def main():
     parser.add_argument("--duration", type=float, help="stop after this many seconds")
     parser.add_argument("--snapshot", help="test mode: no window; save a picture at the end")
     parser.add_argument("--no-beep", action="store_true")
+    parser.add_argument("--beep-method", choices=list(PLAYERS), default="tone",
+                        help="alert sound (default: tone)")
+    parser.add_argument("--test-beep", action="store_true", help="play the alert sound once and exit")
     parser.add_argument("--summary-out", type=Path, default=ROOT / "outputs" / "session_summary.json")
     args = parser.parse_args()
 
+    if args.test_beep:
+        if args.beep_method == "tone":
+            import sounddevice as sd
+            print(f"Output device: {sd.query_devices(kind='output')['name']}")
+        print(f"Playing the alert sound ({args.beep_method})...")
+        used = play_alert(args.beep_method)
+        if used is None:
+            raise SystemExit("No alert sound could be played.")
+        others = " or ".join(m for m in PLAYERS if m != used)
+        print(f"Played with '{used}'. If you heard nothing, try --beep-method {others}.")
+        return
     if args.list_devices:
         import sounddevice as sd
         print(sd.query_devices())
