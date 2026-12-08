@@ -1,5 +1,5 @@
 // Lets the dashboard open without the web server. Change the name to drop old caches.
-const CACHE = "voiceguard-v2";
+const CACHE = "voiceguard-v3";
 // CSS and JavaScript are inside index.html; Chart.js comes from the CDN
 const CHART = "https://cdn.jsdelivr.net/npm/chart.js@4";
 const SHELL = ["./", "index.html", "manifest.json", "icon-192.png", "icon-512.png", "favicon.ico"]

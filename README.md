@@ -77,13 +77,39 @@ minimised window and opens the dashboard in Edge. It asks which option to run
 1. Dashboard only.
 2. Dashboard and the live mic demo
    (`python analysis/live_mic_demo.py --threshold 40`).
+3. Dashboard and the ESP32 device bridge (see below).
 
-You can also pass the number, for example `start_voiceguard.bat 2`.
+You can also pass the number, for example `start_voiceguard.bat 2`. Words after
+`3` go to the bridge: `start_voiceguard.bat 3 --port COM3` or `3 --fake`.
 
 **Live numbers need the server.** The pinned app does not start it, so run
 `start_voiceguard.bat` first; close the server window to stop it. Without the
 server the app still opens, but shows demo data. The server only accepts
 connections from this computer.
+
+## Device bridge (ESP32 to dashboard)
+
+`analysis/device_bridge.py` connects the board to the dashboard. For a step-by-step
+checklist see [docs/HARDWARE_DAY.md](docs/HARDWARE_DAY.md).
+
+    python analysis/device_bridge.py                 # finds the board; --port to choose
+    python analysis/device_bridge.py --fake          # no hardware: STREAM mode
+    python analysis/device_bridge.py --fake run      # no hardware: RUN mode
+
+- **STREAM** (LED on): raw samples arrive and `analyze.py`'s detector runs on the
+  laptop. The window warns about a flat, badly biased or clipping signal.
+- **RUN** (LED blinks): the board's summary line (every 10 s) is passed on.
+- The button can be pressed at any time; totals restart at each mode change.
+- `outputs/session_summary.json` is rewritten every 3 s while data arrives, with
+  the same fields as `analyze.py`. If data stops, the file is left as it was.
+- It waits for the board and reconnects after the cable is unplugged.
+- `--fake` plays the synthetic clips as the sensor (run `generate_data.py` first)
+  and is labelled **SIMULATED data** on the dashboard. `--speed` plays it faster.
+- STREAM uses a 30 s alert window, as `dsp.h` does; change it with `--window`.
+
+**Tested without hardware only.** `python firmware/host_test/compare_serial.py`
+builds the sketch's own `sendFrame` and `printSummary` for the PC and checks that
+the bridge reads their output exactly.
 
 ## Speech detection
 
@@ -143,11 +169,11 @@ The board starts in RUN mode. Each button press switches mode.
 Close the Serial Monitor first. Replace COM3 with your port.
 
     python analysis/record_serial.py --port COM3 --seconds 10   # then press the button
-    python analysis/record_serial.py --port COM3 --live         # board in RUN mode
+    python analysis/device_bridge.py --port COM3                # live dashboard, both modes
 
 Recordings go to `recordings/`. For the live dashboard also run the web server
-(see Dashboard) in a second terminal. Opening the port may reset the board on
-some computers, which returns it to RUN mode.
+(see Dashboard), or use `start_voiceguard.bat 3` for both. Opening the port may
+reset the board on some computers, which returns it to RUN mode.
 
 ### Host test (no hardware)
 

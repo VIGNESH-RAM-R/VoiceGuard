@@ -80,6 +80,7 @@
       micLive: "Laptop microphone (air microphone, live demo)",
       micSimulated: "Laptop microphone (SIMULATED input)",
       esp32Live: port => `ESP32 live on ${port}`,
+      esp32Simulated: "ESP32 (SIMULATED data)",
       demoNotice: "DEMO DATA: no live session. Run start_voiceguard.bat and an analysis or the live demo.",
     },
     ta: {
@@ -107,6 +108,7 @@
       micLive: "மடிக்கணினி ஒலிவாங்கி (காற்று ஒலிவாங்கி, நேரலை செயல்விளக்கம்)",
       micSimulated: "மடிக்கணினி ஒலிவாங்கி (உருவகப்படுத்தப்பட்ட உள்ளீடு)",
       esp32Live: port => `ESP32 நேரலை, ${port}`,
+      esp32Simulated: "ESP32 (உருவகப்படுத்தப்பட்ட தரவு)",
       demoNotice: "மாதிரித் தரவு: நேரலை அமர்வு இல்லை. start_voiceguard.bat-ஐ இயக்கி, பின்னர் ஒரு பகுப்பாய்வு அல்லது நேரலை செயல்விளக்கத்தை இயக்கவும்.",
     },
     hi: {
@@ -134,6 +136,7 @@
       micLive: "लैपटॉप माइक्रोफ़ोन (हवा वाला माइक्रोफ़ोन, लाइव डेमो)",
       micSimulated: "लैपटॉप माइक्रोफ़ोन (सिम्युलेटेड इनपुट)",
       esp32Live: port => `ESP32 लाइव, ${port}`,
+      esp32Simulated: "ESP32 (सिम्युलेटेड डेटा)",
       demoNotice: "डेमो डेटा: कोई लाइव सत्र नहीं है। start_voiceguard.bat चलाएँ, फिर कोई विश्लेषण या लाइव डेमो चलाएँ।",
     },
   };
@@ -165,6 +168,7 @@
     const name = files[0];
     if (name === translations.en.micLive) return text.micLive;
     if (name === translations.en.micSimulated) return text.micSimulated;
+    if (name === translations.en.esp32Simulated) return text.esp32Simulated;
     const port = name.match(/^ESP32 live on (.+)$/);
     return port ? text.esp32Live(port[1]) : name;
   }
@@ -218,7 +222,7 @@
   });
   render();
 
-  // Written by analyze.py or record_serial.py; only readable over HTTP.
+  // Written by analyze.py, device_bridge.py or the live demo; only readable over HTTP.
   // Re-read every few seconds so live data appears without reloading.
   async function loadSession() {
     try {

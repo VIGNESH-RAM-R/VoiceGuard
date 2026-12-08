@@ -11,6 +11,7 @@ All results are on synthetic data unless stated. Nothing has run on the ESP32 ye
 | P5 | Loudness (dB, calibration, loud-speech alert) and multi-class ML with C export | Done |
 | P6 | Backup live demo with the laptop microphone | Done |
 | P6b | Dashboard in English, Tamil and Hindi | Done (wording not yet reviewed) |
+| P7 | Device bridge (ESP32 to dashboard) and hardware-day checklist | Done (tested with a simulated board only) |
 
 The phase names P1-P4 were assigned afterwards from the history of the work.
 
@@ -86,3 +87,22 @@ service worker cache is now `voiceguard-v2`.
 
 Still to do: a native speaker should check the Tamil and Hindi wording. The live
 demo window (Python) is in English only.
+
+## P7: ready for hardware (done, not yet run with a board)
+
+`analysis/device_bridge.py` reads the ESP32 over USB in STREAM or RUN mode and
+feeds the dashboard; `--fake` simulates the board. `start_voiceguard.bat 3` starts
+server, bridge and dashboard. The plan for 19 December is in
+[HARDWARE_DAY.md](HARDWARE_DAY.md). `dsp.cpp`, the ML code and the generator are
+unchanged.
+
+| Check (no hardware) | Result |
+|---------------------|--------|
+| Firmware's `sendFrame` / `printSummary`, built for the PC, read by the bridge | all frames, samples and lines identical; `null` handled |
+| STREAM time dose vs `analyze.py` (one clip) | 2.61 s vs 2.61 s |
+| Mode changes, alert, unplug and replug (socket in place of the COM port) | handled |
+| Flat and badly biased signal | warned |
+| `start_voiceguard.bat 3 --fake`, both modes, to the dashboard | numbers update |
+
+Not tested: a real board, USB driver, COM port auto-detection with a device
+attached, and any real sensor signal.
