@@ -9,6 +9,13 @@ recordings/
 # Build products, per-device settings and files that change on every run
 *.exe
 *.pdb
+*.o
+*.obj
+*.lib
+*.elf
+*.bin
+*.map
+build/
 calibration.json
 firmware/voiceguard/calibration.h
 outputs/session_summary.json

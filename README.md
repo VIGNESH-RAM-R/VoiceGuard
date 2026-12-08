@@ -2,11 +2,30 @@
 
 Prototype software for a neck-worn voice-load monitor (4 kHz sample rate).
 
-## Setup (Windows PowerShell)
+- **Team:** Vignesh Ram R (software), Ruben Samuel S (hardware)
+- **Guide:** Ms. Shrinidhi G S
+- **Institution:** Chennai Institute of Technology
 
+> **All results so far use synthetic data.** Nothing has been tested with a real
+> neck sensor or on an ESP32 board yet, and nothing here is a medical device or a
+> vocal-health assessment.
+
+## Getting started
+
+Needs Windows, Git, Python 3 (developed with 3.14) and Microsoft Edge. In
+PowerShell:
+
+    git clone https://github.com/VIGNESH-RAM-R/VoiceGuard.git
+    cd VoiceGuard
     python -m venv .venv
     .venv\Scripts\Activate.ps1
     pip install -r requirements.txt
+    python generate_data.py
+    .\start_voiceguard.bat
+
+If PowerShell refuses to run `Activate.ps1`, first run
+`Set-ExecutionPolicy -Scope Process RemoteSigned`. The dashboard shows demo data
+until you run an analysis (below) or choose option 2 in `start_voiceguard.bat`.
 
 ## Run
 
@@ -40,7 +59,7 @@ is always demo data and needs internet access the first time, to load Chart.js.
 
 The app opens in its own window with the VoiceGuard icon.
 
-`start_voiceguard.bat` needs the `.venv` from Setup. It starts the web server in a
+`start_voiceguard.bat` needs the `.venv` from Getting started. It starts the web server in a
 minimised window and opens the dashboard in Edge. It asks which option to run
 (option 1 is chosen after 15 s):
 
@@ -421,3 +440,7 @@ The C features differ from Python's by at most 0.0013 (in pitch).
   session is not tracked. A very loud sound can also hide quieter speech within
   100 ms of it.
 - Joined 5 s clips are not a realistic model of a day's voice use.
+
+## License
+
+MIT, see [LICENSE](LICENSE).
