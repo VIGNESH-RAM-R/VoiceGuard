@@ -10,6 +10,7 @@ All results are on synthetic data unless stated. Nothing has run on the ESP32 ye
 | P4 | ESP32 firmware, host test, serial recorder, hardware-day tools, report figures | Done (not run on a board) |
 | P5 | Loudness (dB, calibration, loud-speech alert) and multi-class ML with C export | Done |
 | P6 | Backup live demo with the laptop microphone | Done |
+| P6b | Dashboard in English, Tamil and Hindi | Done (wording not yet reviewed) |
 
 The phase names P1-P4 were assigned afterwards from the history of the work.
 
@@ -68,3 +69,20 @@ Found and fixed: a 1.5 kHz anti-alias filter changed the spectrum so much that t
 classifier called silence "throat clearing"; the filter now stays flat to 1.85 kHz.
 Cough, throat clearing and laughing windows are often read as silence, chewing or
 laughing, because most 0.5 s of such clips contain no event.
+
+## P6b: dashboard languages (done)
+
+A dropdown in the top corner switches between English, Tamil and Hindi; English is
+the default and the choice is kept in `localStorage` when the browser allows it.
+All page text is in one `translations` object in `dashboard/index.html`. The
+service worker cache is now `voiceguard-v2`.
+
+| Check (headless Edge) | Result |
+|-----------------------|--------|
+| 3 languages x 3 data states x 320, 480, 860, 1300 px | no overflow or split words |
+| Numbers and units across languages | identical |
+| Choice after reload; offline; storage blocked | kept; kept; English, still switches |
+| Upgrade from the previous app version | new page on the second open, old cache removed |
+
+Still to do: a native speaker should check the Tamil and Hindi wording. The live
+demo window (Python) is in English only.

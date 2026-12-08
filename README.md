@@ -51,6 +51,17 @@ so no reload is needed. If the file cannot be loaded (including when you
 double-click `index.html`), the cards show demo data and say so. The 7-day chart
 is always demo data and needs internet access the first time, to load Chart.js.
 
+### Languages
+
+Choose **English**, **தமிழ்** (Tamil) or **हिन्दी** (Hindi) in the top right corner.
+English is the default and the choice is remembered in the browser. Numbers, units
+and file names are the same in every language. All text is in the `translations`
+object in `dashboard/index.html`; the Tamil and Hindi wording has not yet been
+reviewed by a native speaker for this project.
+
+If the installed app still shows the old page after an update, start the server
+with `start_voiceguard.bat`, then close and reopen the app.
+
 ## Install as app
 
 1. Run `start_voiceguard.bat` (double-click it in the project folder).

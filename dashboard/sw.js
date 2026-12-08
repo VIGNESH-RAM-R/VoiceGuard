@@ -1,5 +1,5 @@
 // Lets the dashboard open without the web server. Change the name to drop old caches.
-const CACHE = "voiceguard-v1";
+const CACHE = "voiceguard-v2";
 // CSS and JavaScript are inside index.html; Chart.js comes from the CDN
 const CHART = "https://cdn.jsdelivr.net/npm/chart.js@4";
 const SHELL = ["./", "index.html", "manifest.json", "icon-192.png", "icon-512.png", "favicon.ico"]
@@ -8,7 +8,7 @@ const SHELL = ["./", "index.html", "manifest.json", "icon-192.png", "icon-512.pn
 self.addEventListener("install", event => {
   event.waitUntil((async () => {
     const cache = await caches.open(CACHE);
-    await cache.addAll(SHELL);
+    await cache.addAll(SHELL.map(url => new Request(url, { cache: "reload" })));
     await cache.add(CHART).catch(() => {});      // no internet: the cards still work
     await self.skipWaiting();
   })());
@@ -37,7 +37,7 @@ self.addEventListener("fetch", event => {
   event.respondWith((async () => {
     const cache = await caches.open(CACHE);
     try {
-      const response = await fetch(request);
+      const response = await fetch(request, { cache: "no-cache" });
       if (response.ok) await cache.put(request, response.clone());
       return response;
     } catch (error) {

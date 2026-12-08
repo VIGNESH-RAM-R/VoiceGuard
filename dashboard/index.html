@@ -10,49 +10,143 @@
   <link rel="icon" href="icon-192.png" type="image/png" sizes="192x192">
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4" crossorigin="anonymous"></script>
   <style>
-    body { font-family: system-ui, sans-serif; background: #f4f6f8; color: #1f2933; margin: 0; padding: 24px; }
+    body { font-family: system-ui, "Nirmala UI", sans-serif; background: #f4f6f8; color: #1f2933; margin: 0; padding: 24px; }
     main { max-width: 800px; margin: auto; }
     .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; }
-    .card { background: white; border-radius: 10px; padding: 20px; box-shadow: 0 1px 4px #0002; }
+    .card { background: white; border-radius: 10px; padding: 20px; box-shadow: 0 1px 4px #0002;
+            min-width: 0; overflow-wrap: break-word; container-type: inline-size; }
     .label { font-size: 14px; color: #616e7c; }
-    .value { font-size: 36px; font-weight: 600; }
+    .value { font-size: min(36px, 18cqw); font-weight: 600; }
+    .value.word { font-size: 24px; line-height: 48px; }
+    #lang { position: absolute; top: 12px; right: 16px; font: inherit; font-size: 14px; padding: 4px 8px;
+            border: 1px solid #cbd2d9; border-radius: 6px; background: white; color: inherit; }
     .chart { margin-top: 16px; }
     .note { font-size: 13px; color: #616e7c; }
   </style>
 </head>
 <body>
+<select id="lang">
+  <option value="en" lang="en">English</option>
+  <option value="ta" lang="ta">தமிழ்</option>
+  <option value="hi" lang="hi">हिन्दी</option>
+</select>
+
 <main>
   <h1>VoiceGuard</h1>
-  <p class="note" id="source">Loading...</p>
+  <p class="note" id="source"></p>
 
   <div class="cards">
-    <div class="card"><div class="label">Speaking time</div><div class="value" id="speaking"></div></div>
-    <div class="card"><div class="label">Average pitch</div><div class="value" id="pitch"></div></div>
-    <div class="card"><div class="label">Alerts</div><div class="value" id="alerts"></div></div>
-    <div class="card"><div class="label">Time dose (voiced)</div><div class="value" id="timeDose"></div></div>
-    <div class="card"><div class="label">Cycle dose (vocal fold cycles)</div><div class="value" id="cycleDose"></div></div>
-    <div class="card"><div class="label" id="meanDbLabel">Mean level (estimated)</div><div class="value" id="meanDb"></div></div>
-    <div class="card"><div class="label">Loud speech (above 70 dB)</div><div class="value" id="loudPct"></div></div>
-    <div class="card"><div class="label">Loud-speech alerts</div><div class="value" id="loudAlerts"></div></div>
+    <div class="card"><div class="label" data-text="speakingTime"></div><div class="value" id="speaking"></div></div>
+    <div class="card"><div class="label" data-text="averagePitch"></div><div class="value" id="pitch"></div></div>
+    <div class="card"><div class="label" data-text="alerts"></div><div class="value" id="alerts"></div></div>
+    <div class="card"><div class="label" data-text="timeDose"></div><div class="value" id="timeDose"></div></div>
+    <div class="card"><div class="label" data-text="cycleDose"></div><div class="value" id="cycleDose"></div></div>
+    <div class="card"><div class="label" id="meanDbLabel"></div><div class="value" id="meanDb"></div></div>
+    <div class="card"><div class="label" data-text="loudSpeech"></div><div class="value" id="loudPct"></div></div>
+    <div class="card"><div class="label" data-text="loudAlerts"></div><div class="value" id="loudAlerts"></div></div>
   </div>
 
   <div class="card chart">
-    <h2>Speaking time, last 7 days (demo data)</h2>
-    <canvas id="week" aria-label="Bar chart of daily speaking time percentage"></canvas>
+    <h2 data-text="chartTitle"></h2>
+    <canvas id="week"></canvas>
   </div>
 </main>
 
 <script>
-  // Demo data for the 7-day chart (no history is recorded yet)
-  const days = [
-    { day: "Mon", speaking: 18, pitch: 182, alerts: 1 },
-    { day: "Tue", speaking: 24, pitch: 190, alerts: 3 },
-    { day: "Wed", speaking: 21, pitch: 185, alerts: 2 },
-    { day: "Thu", speaking: 30, pitch: 201, alerts: 5 },
-    { day: "Fri", speaking: 27, pitch: 196, alerts: 4 },
-    { day: "Sat", speaking: 12, pitch: 176, alerts: 0 },
-    { day: "Sun", speaking: 15, pitch: 179, alerts: 1 },
-  ];
+  // All text on the page. Numbers and units (%, Hz, dB, s, min) are the same in every language.
+  const translations = {
+    en: {
+      pageTitle: "VoiceGuard Dashboard",
+      language: "Language",
+      loading: "Loading...",
+      speakingTime: "Speaking time",
+      averagePitch: "Average pitch",
+      alerts: "Alerts",
+      timeDose: "Time dose (voiced)",
+      cycleDose: "Cycle dose (vocal fold cycles)",
+      meanEstimated: "Mean level (estimated)",
+      meanNotCalibrated: "Mean level (NOT calibrated)",
+      loudSpeech: "Loud speech (above 70 dB)",
+      loudAlerts: "Loud-speech alerts",
+      off: "off",
+      notAvailable: "n/a",
+      chartTitle: "Speaking time, last 7 days (demo data)",
+      chartDescription: "Bar chart of daily speaking time percentage",
+      chartSeries: "Speaking time (%)",
+      chartAxis: "% of wear time",
+      days: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
+      session: (when, name, seconds) => `Cards: session updated ${when} (${name}, ${seconds} s).`,
+      files: count => `${count} files`,
+      micLive: "Laptop microphone (air microphone, live demo)",
+      micSimulated: "Laptop microphone (SIMULATED input)",
+      esp32Live: port => `ESP32 live on ${port}`,
+      demoNotice: "DEMO DATA: no live session. Run start_voiceguard.bat and an analysis or the live demo.",
+    },
+    ta: {
+      pageTitle: "VoiceGuard கண்காணிப்புப் பலகை",
+      language: "மொழி",
+      loading: "ஏற்றப்படுகிறது...",
+      speakingTime: "பேசும் நேரம்",
+      averagePitch: "சராசரி சுருதி",
+      alerts: "எச்சரிக்கைகள்",
+      timeDose: "நேர அளவு (குரல் ஒலித்த நேரம்)",
+      cycleDose: "சுழற்சி அளவு (குரல்நாண் அதிர்வுகள்)",
+      meanEstimated: "சராசரி ஒலி அளவு (மதிப்பீடு)",
+      meanNotCalibrated: "சராசரி ஒலி அளவு (அளவுத்திருத்தம் செய்யப்படவில்லை)",
+      loudSpeech: "உரத்த பேச்சு (70 dB-க்கு மேல்)",
+      loudAlerts: "உரத்த பேச்சு எச்சரிக்கைகள்",
+      off: "முடக்கம்",
+      notAvailable: "இல்லை",
+      chartTitle: "பேசும் நேரம், கடந்த 7 நாட்கள் (மாதிரித் தரவு)",
+      chartDescription: "தினசரி பேசும் நேர சதவீதத்தின் பட்டை வரைபடம்",
+      chartSeries: "பேசும் நேரம் (%)",
+      chartAxis: "அணிந்த நேரத்தில் %",
+      days: ["திங்.", "செவ்.", "புத.", "வியா.", "வெள்.", "சனி", "ஞாயி."],
+      session: (when, name, seconds) => `அட்டைகள்: அமர்வு புதுப்பிக்கப்பட்டது ${when} (${name}, ${seconds} s).`,
+      files: count => `${count} கோப்புகள்`,
+      micLive: "மடிக்கணினி ஒலிவாங்கி (காற்று ஒலிவாங்கி, நேரலை செயல்விளக்கம்)",
+      micSimulated: "மடிக்கணினி ஒலிவாங்கி (உருவகப்படுத்தப்பட்ட உள்ளீடு)",
+      esp32Live: port => `ESP32 நேரலை, ${port}`,
+      demoNotice: "மாதிரித் தரவு: நேரலை அமர்வு இல்லை. start_voiceguard.bat-ஐ இயக்கி, பின்னர் ஒரு பகுப்பாய்வு அல்லது நேரலை செயல்விளக்கத்தை இயக்கவும்.",
+    },
+    hi: {
+      pageTitle: "VoiceGuard डैशबोर्ड",
+      language: "भाषा",
+      loading: "लोड हो रहा है...",
+      speakingTime: "बोलने का समय",
+      averagePitch: "औसत पिच",
+      alerts: "चेतावनियाँ",
+      timeDose: "समय मात्रा (स्वर वाला समय)",
+      cycleDose: "चक्र मात्रा (स्वर-रज्जु के कंपन)",
+      meanEstimated: "औसत ध्वनि स्तर (अनुमानित)",
+      meanNotCalibrated: "औसत ध्वनि स्तर (कैलिब्रेट नहीं किया गया)",
+      loudSpeech: "ऊँची आवाज़ में बोलना (70 dB से ऊपर)",
+      loudAlerts: "ऊँची आवाज़ की चेतावनियाँ",
+      off: "बंद",
+      notAvailable: "उपलब्ध नहीं",
+      chartTitle: "बोलने का समय, पिछले 7 दिन (डेमो डेटा)",
+      chartDescription: "रोज़ के बोलने के समय के प्रतिशत का बार चार्ट",
+      chartSeries: "बोलने का समय (%)",
+      chartAxis: "पहनने के समय का %",
+      days: ["सोम", "मंगल", "बुध", "गुरु", "शुक्र", "शनि", "रवि"],
+      session: (when, name, seconds) => `कार्ड: सत्र अपडेट हुआ ${when} (${name}, ${seconds} s)।`,
+      files: count => `${count} फ़ाइलें`,
+      micLive: "लैपटॉप माइक्रोफ़ोन (हवा वाला माइक्रोफ़ोन, लाइव डेमो)",
+      micSimulated: "लैपटॉप माइक्रोफ़ोन (सिम्युलेटेड इनपुट)",
+      esp32Live: port => `ESP32 लाइव, ${port}`,
+      demoNotice: "डेमो डेटा: कोई लाइव सत्र नहीं है। start_voiceguard.bat चलाएँ, फिर कोई विश्लेषण या लाइव डेमो चलाएँ।",
+    },
+  };
+
+  // Storage can be blocked by browser settings; the page then starts in English
+  let language = "en";
+  try {
+    const saved = localStorage.getItem("voiceguard-language");
+    if (Object.hasOwn(translations, saved)) language = saved;
+  } catch (error) { console.warn(error); }
+
+  // Demo data for the 7-day chart, Monday first (no history is recorded yet)
+  const weekSpeaking = [18, 24, 21, 30, 27, 12, 15];
 
   // Shown in the cards when there is no session file
   const demo = { speaking_pct: 15, average_pitch_hz: 179, alert_count: 1,
@@ -61,37 +155,83 @@
   // Loudness fields are optional so that older session files still load
   const demoLoudness = { mean_db: 66, loud_pct: 12, loud_alert_count: 0, calibrated: true };
 
-  function show(data, source) {
-    const set = (id, text) => document.getElementById(id).textContent = text;
-    const t = data.time_dose_s;
-    set("speaking", data.speaking_pct + "%");
-    set("pitch", data.average_pitch_hz === null ? "n/a" : Math.round(data.average_pitch_hz) + " Hz");
-    set("alerts", data.alert_count);
-    set("timeDose", t < 120 ? t.toFixed(1) + " s" : Math.round(t / 60) + " min");
-    set("cycleDose", Math.round(data.cycle_dose).toLocaleString("en-US"));
-    set("meanDb", data.mean_db == null ? "n/a" : data.mean_db.toFixed(1) + " dB");
-    set("meanDbLabel", data.calibrated === false ? "Mean level (NOT calibrated)" : "Mean level (estimated)");
-    set("loudPct", data.loud_pct == null ? "n/a" : data.loud_pct + "%");
-    set("loudAlerts", data.loud_alert_count == null ? "off" : data.loud_alert_count);
-    set("source", source);
+  let session = null;       // last session file read
+  let checked = false;      // true after the first attempt to read it
+  let chart = null;
+
+  // Names the Python scripts write for live sources; file names are shown as they are
+  function sourceName(files, text) {
+    if (files.length !== 1) return text.files(files.length);
+    const name = files[0];
+    if (name === translations.en.micLive) return text.micLive;
+    if (name === translations.en.micSimulated) return text.micSimulated;
+    const port = name.match(/^ESP32 live on (.+)$/);
+    return port ? text.esp32Live(port[1]) : name;
   }
+
+  function render() {
+    const text = translations[language];
+    const data = session || (checked ? { ...demo, ...demoLoudness } : null);
+    // Words get a smaller size than numbers so that they fit in the card
+    const set = (id, value) => {
+      const element = document.getElementById(id);
+      element.textContent = value;
+      element.classList.toggle("word", value === text.off || value === text.notAvailable);
+    };
+
+    document.documentElement.lang = language;
+    document.title = text.pageTitle;
+    document.getElementById("lang").setAttribute("aria-label", text.language);
+    document.getElementById("week").setAttribute("aria-label", text.chartDescription);
+    for (const element of document.querySelectorAll("[data-text]"))
+      element.textContent = text[element.dataset.text];
+    set("meanDbLabel", data && data.calibrated === false ? text.meanNotCalibrated : text.meanEstimated);
+    set("source", !data ? text.loading : !session ? text.demoNotice :
+        text.session(data.generated.replace("T", " "), sourceName(data.files, text), data.duration_s));
+
+    if (data) {
+      const t = data.time_dose_s;
+      set("speaking", data.speaking_pct + "%");
+      set("pitch", data.average_pitch_hz === null ? text.notAvailable : Math.round(data.average_pitch_hz) + " Hz");
+      set("alerts", data.alert_count);
+      set("timeDose", t < 120 ? t.toFixed(1) + " s" : Math.round(t / 60) + " min");
+      set("cycleDose", Math.round(data.cycle_dose).toLocaleString("en-US"));
+      set("meanDb", data.mean_db == null ? text.notAvailable : data.mean_db.toFixed(1) + " dB");
+      set("loudPct", data.loud_pct == null ? text.notAvailable : data.loud_pct + "%");
+      set("loudAlerts", data.loud_alert_count == null ? text.off : data.loud_alert_count);
+    }
+  }
+
+  const picker = document.getElementById("lang");
+  picker.value = language;
+  picker.addEventListener("change", () => {
+    language = picker.value;
+    try { localStorage.setItem("voiceguard-language", language); } catch (error) { console.warn(error); }
+    render();
+    if (chart) {
+      const text = translations[language];
+      chart.data.labels = [...text.days];
+      chart.data.datasets[0].label = text.chartSeries;
+      chart.options.scales.y.title.text = text.chartAxis;
+      chart.update();
+    }
+  });
+  render();
 
   // Written by analyze.py or record_serial.py; only readable over HTTP.
   // Re-read every few seconds so live data appears without reloading.
-  let loaded = false;
   async function loadSession() {
     try {
       const response = await fetch("../outputs/session_summary.json", { cache: "no-store" });
       if (!response.ok) throw new Error(response.status);
       const data = await response.json();
-      const keys = Object.keys(demo);
-      if (!keys.every(k => k in data)) throw new Error("incomplete file");
-      loaded = true;
-      show(data, `Cards: session updated ${data.generated.replace("T", " ")} ` +
-                 `(${data.files.length === 1 ? data.files[0] : data.files.length + " files"}, ${data.duration_s} s).`);
+      if (!Object.keys(demo).every(k => k in data)) throw new Error("incomplete file");
+      session = data;
     } catch (error) {
-      if (!loaded) show({ ...demo, ...demoLoudness }, "DEMO DATA: no live session. Run start_voiceguard.bat and an analysis or the live demo.");
+      // keep the last session, or show demo data if there never was one
     }
+    checked = true;
+    render();
   }
   loadSession();
   setInterval(loadSession, 3000);
@@ -100,17 +240,19 @@
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(console.warn);
 
   // The chart needs Chart.js from the internet; the cards work without it
-  new Chart(document.getElementById("week"), {
-    type: "bar",
-    data: {
-      labels: days.map(d => d.day),
-      datasets: [{ label: "Speaking time (%)", data: days.map(d => d.speaking), backgroundColor: "#2a78d6" }],
-    },
-    options: {
-      scales: { y: { beginAtZero: true, title: { display: true, text: "% of wear time" } } },
-      plugins: { legend: { display: false } },
-    },
-  });
+  if (window.Chart) {
+    chart = new Chart(document.getElementById("week"), {
+      type: "bar",
+      data: {
+        labels: [...translations[language].days],
+        datasets: [{ label: translations[language].chartSeries, data: weekSpeaking, backgroundColor: "#2a78d6" }],
+      },
+      options: {
+        scales: { y: { beginAtZero: true, title: { display: true, text: translations[language].chartAxis } } },
+        plugins: { legend: { display: false } },
+      },
+    });
+  }
 </script>
 </body>
 </html>
