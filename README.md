@@ -64,11 +64,24 @@ with `start_voiceguard.bat`, then close and reopen the app.
 
 ## Install as app
 
-1. Run `start_voiceguard.bat` (double-click it in the project folder).
-2. In Edge, open the menu (…) → **Apps** → **Install this site as an app**.
-3. Right-click the app icon on the taskbar → **Pin to taskbar**.
+1. Run `start_voiceguard.bat` (double-click it in the project folder) and wait for
+   the dashboard to open in Edge. Keep the server window open.
+2. In that tab, open the menu (…) → **More tools** → **Apps** → **Install this site
+   as an app**, check the name is VoiceGuard and press **Install**.
+3. Right-click the app's icon on the taskbar → **Pin to taskbar**.
 
-The app opens in its own window with the VoiceGuard icon.
+The app opens in its own window with the VoiceGuard icon. Menu wording checked in
+Edge 158. Do not use **More tools → Pin to taskbar**: that pins the web page, not
+the app. Installing is not offered in an InPrivate window.
+
+**If there is no "Install this site as an app", or the app does not open:**
+
+- Open `edge://apps`. If VoiceGuard is listed, it is already installed: remove it
+  there (⋯ → **Uninstall**), reload the dashboard and install again.
+- In Windows **Settings → Apps → Installed apps**, uninstall any old VoiceGuard
+  entry, then close all Edge windows and start again at step 1.
+- The app shows demo data or an error page: the server is not running. Run
+  `start_voiceguard.bat` first.
 
 `start_voiceguard.bat` needs the `.venv` from Getting started. It starts the web server in a
 minimised window and opens the dashboard in Edge. It asks which option to run
